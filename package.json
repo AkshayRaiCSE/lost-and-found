@@ -1,0 +1,7 @@
+{
+  "name": "lost-and-found",
+  "private": true,
+  "scripts": { "dev": "next dev", "build": "next build", "start": "next start" },
+  "dependencies": { "next": "^15.5.9", "react": "^19.2.1", "react-dom": "^19.2.1" },
+  "devDependencies": { "tailwindcss": "^4.1.0", "@tailwindcss/postcss": "^4.1.0" }
+}
