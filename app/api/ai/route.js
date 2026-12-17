@@ -1,5 +1,5 @@
 // AI feature: Gemini looks at the photo and suggests the item name and details.
-// The API key stays on the server (.env.local).
+// The API key stays on the server (.env.local locally, Environment Variables on Vercel).
 export async function POST(request) {
   const body = await request.json().catch(() => null);
   const image = body?.image;
@@ -8,7 +8,7 @@ export async function POST(request) {
     return Response.json({ error: "Add a photo first." }, { status: 400 });
   }
   if (!process.env.GEMINI_API_KEY) {
-    return Response.json({ error: "AI is not set up. Add GEMINI_API_KEY to .env.local." }, { status: 500 });
+    return Response.json({ error: "AI is not set up. Add GEMINI_API_KEY in the environment variables." }, { status: 500 });
   }
 
   const model = process.env.GEMINI_MODEL || "gemini-flash-latest";
@@ -30,7 +30,9 @@ export async function POST(request) {
   );
 
   if (!res.ok) {
-    return Response.json({ error: "The AI request failed. Try again." }, { status: 502 });
+    // Shows the real reason in the Vercel Logs (and the terminal locally)
+    console.log("Gemini error:", res.status, await res.text());
+    return Response.json({ error: `The AI request failed (error ${res.status}). Try again.` }, { status: 502 });
   }
 
   try {
@@ -40,7 +42,8 @@ export async function POST(request) {
       title: String(result.title ?? "").slice(0, 80),
       details: String(result.details ?? "").slice(0, 300),
     });
-  } catch {
+  } catch (err) {
+    console.log("Could not read AI answer:", err.message);
     return Response.json({ error: "The AI answer could not be read. Try again." }, { status: 502 });
   }
 }
