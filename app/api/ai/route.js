@@ -4,19 +4,18 @@
 // Give the function room to retry (Vercel's default is short on the free plan).
 export const maxDuration = 30;
 
-// Gemini returns these when it is busy or briefly down - worth retrying.
-const RETRYABLE = new Set([429, 500, 503, 504]);
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function askGemini(model, image, prompt) {
   return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: "POST",
+    signal: AbortSignal.timeout(9000), // never let one call hang past 9s
     headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
     body: JSON.stringify({
       contents: [
         { parts: [{ inline_data: { mime_type: "image/jpeg", data: image.split(",")[1] } }, { text: prompt }] },
       ],
-      generationConfig: { responseMimeType: "application/json" },
+      // thinkingBudget 0 = answer straight away (much faster for a simple photo description)
+      generationConfig: { responseMimeType: "application/json", thinkingConfig: { thinkingBudget: 0 } },
     }),
   });
 }
@@ -32,36 +31,30 @@ export async function POST(request) {
     return Response.json({ error: "AI is not set up. Add GEMINI_API_KEY in the environment variables." }, { status: 500 });
   }
 
-  const primary = process.env.GEMINI_MODEL || "gemini-flash-latest";
-  // If the main model is overloaded, a lighter model usually still has capacity.
-  const models = [primary, primary, "gemini-flash-lite-latest"];
+  // Try a different model each time instead of hammering one that is busy.
+  const models = [...new Set([process.env.GEMINI_MODEL, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest"].filter(Boolean))];
   const prompt =
     'This is a photo of a lost or found item. Reply with JSON only: {"title": "short item name, max 6 words", "details": "colour, brand and any marks you can see, max 2 sentences"}';
 
   let res;
-  for (let i = 0; i < models.length; i++) {
+  let lastStatus = "no response";
+  for (const model of models) {
     try {
-      res = await askGemini(models[i], image, prompt);
+      res = await askGemini(model, image, prompt);
+      lastStatus = res.status;
     } catch (err) {
-      console.log("Gemini network error:", err.message);
+      console.log(`Gemini network/timeout (${model}):`, err.message);
+      lastStatus = "timeout";
       res = null;
+      continue;
     }
-    if (res?.ok) break;
-    if (res) console.log(`Gemini error (${models[i]}, try ${i + 1}):`, res.status, await res.text());
-    if (res && !RETRYABLE.has(res.status)) break; // e.g. 400/403 - retrying won't help
-    if (i < models.length - 1) await sleep(1000 * (i + 1));
+    if (res.ok) break;
+    console.log(`Gemini error (${model}):`, res.status, await res.text());
+    if (res.status === 400 || res.status === 403) break; // bad key/request - other models won't help
   }
 
   if (!res?.ok) {
-    const busy = !res || RETRYABLE.has(res.status);
-    return Response.json(
-      {
-        error: busy
-          ? "The AI is busy right now. Please try again in a few seconds."
-          : `The AI request failed (error ${res.status}).`,
-      },
-      { status: 502 }
-    );
+    return Response.json({ error: `The AI is not responding (${lastStatus}). Please try again.` }, { status: 502 });
   }
 
   try {
