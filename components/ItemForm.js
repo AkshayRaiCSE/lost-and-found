@@ -39,7 +39,13 @@ export default function ItemForm({ onSubmit }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ image }),
       });
-      const data = await res.json();
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch {
+        throw new Error("The AI took too long to answer. Please try again.");
+      }
       if (!res.ok) throw new Error(data.error);
       setForm({ ...form, title: data.title, details: data.details });
     } catch (err) {
