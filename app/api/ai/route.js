@@ -1,0 +1,46 @@
+// AI feature: Gemini looks at the photo and suggests the item name and details.
+// The API key stays on the server (.env.local).
+export async function POST(request) {
+  const body = await request.json().catch(() => null);
+  const image = body?.image;
+
+  if (!image || !image.startsWith("data:image/jpeg;base64,")) {
+    return Response.json({ error: "Add a photo first." }, { status: 400 });
+  }
+  if (!process.env.GEMINI_API_KEY) {
+    return Response.json({ error: "AI is not set up. Add GEMINI_API_KEY to .env.local." }, { status: 500 });
+  }
+
+  const model = process.env.GEMINI_MODEL || "gemini-flash-latest";
+  const prompt =
+    'This is a photo of a lost or found item. Reply with JSON only: {"title": "short item name, max 6 words", "details": "colour, brand and any marks you can see, max 2 sentences"}';
+
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
+      body: JSON.stringify({
+        contents: [
+          { parts: [{ inline_data: { mime_type: "image/jpeg", data: image.split(",")[1] } }, { text: prompt }] },
+        ],
+        generationConfig: { responseMimeType: "application/json" },
+      }),
+    }
+  );
+
+  if (!res.ok) {
+    return Response.json({ error: "The AI request failed. Try again." }, { status: 502 });
+  }
+
+  try {
+    const data = await res.json();
+    const result = JSON.parse(data.candidates[0].content.parts[0].text);
+    return Response.json({
+      title: String(result.title ?? "").slice(0, 80),
+      details: String(result.details ?? "").slice(0, 300),
+    });
+  } catch {
+    return Response.json({ error: "The AI answer could not be read. Try again." }, { status: 502 });
+  }
+}

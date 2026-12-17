@@ -4,15 +4,16 @@ import { readItems, updateItems } from "../../../lib/store";
 export const dynamic = "force-dynamic";
 
 const clean = (value, max) => String(value ?? "").trim().slice(0, max);
-const fail = (error, status = 400) => Response.json({ error }, { status });
 
+// READ all items
 export async function GET() {
   return Response.json(await readItems());
 }
 
+// CREATE an item
 export async function POST(request) {
   const body = await request.json().catch(() => null);
-  if (!body) return fail("Invalid request.");
+  if (!body) return Response.json({ error: "Invalid request." }, { status: 400 });
 
   const item = {
     id: randomUUID(),
@@ -26,20 +27,13 @@ export async function POST(request) {
     date: new Date().toISOString(),
   };
 
-  if (!item.title || !item.place || !item.contact)
-    return fail("Add the item name, place and contact.");
-  if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(item.image) || item.image.length > 1_500_000)
-    return fail("Add a photo under 1 MB.");
+  if (!item.title || !item.place || !item.contact) {
+    return Response.json({ error: "Add the item name, place and contact." }, { status: 400 });
+  }
+  if (!item.image.startsWith("data:image/jpeg;base64,") || item.image.length > 1500000) {
+    return Response.json({ error: "Add a photo under 1 MB." }, { status: 400 });
+  }
 
   await updateItems((items) => [item, ...items]);
   return Response.json(item, { status: 201 });
-}
-
-export async function PATCH(request) {
-  const body = await request.json().catch(() => null);
-  if (!body?.id) return fail("Missing item id.");
-  await updateItems((items) =>
-    items.map((i) => (i.id === body.id ? { ...i, returned: true } : i))
-  );
-  return Response.json({ ok: true });
 }

@@ -1,7 +1,1 @@
 @import "tailwindcss";
-
-body { background: #e9eef0; color: #14282f; font-family: system-ui, sans-serif; }
-.field { width: 100%; border: 1px solid #9fb2b8; border-radius: 6px; padding: .6rem .75rem; background: #fff; }
-:focus-visible { outline: 3px solid #e0a100; outline-offset: 2px; }
-/* paper luggage tag: punched hole above each item */
-.tag::before { content: ""; display: block; width: 14px; height: 14px; margin: 10px auto; border-radius: 50%; background: #e9eef0; border: 2px solid #9fb2b8; }
