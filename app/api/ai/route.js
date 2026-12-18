@@ -1,6 +1,8 @@
 // AI feature: Gemini looks at the photo and suggests the item name and details.
 // The API key stays on the server (.env.local locally, Environment Variables on Vercel).
 
+import { categoryIds, normalizeCategory } from "../../../lib/categories";
+
 // Give the function room to retry (Vercel's default is short on the free plan).
 export const maxDuration = 30;
 
@@ -34,7 +36,7 @@ export async function POST(request) {
   // Try a different model each time instead of hammering one that is busy.
   const models = [...new Set([process.env.GEMINI_MODEL, "gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest"].filter(Boolean))];
   const prompt =
-    'This is a photo of a lost or found item. Reply with JSON only: {"title": "short item name, max 6 words", "details": "colour, brand and any marks you can see, max 2 sentences"}';
+    `This is a photo of a lost or found item. Reply with JSON only: {"title": "short item name, max 6 words", "details": "colour, brand and any marks you can see, max 2 sentences", "category": "one of: ${categoryIds.join(", ")}"}`;
 
   let res;
   let lastStatus = "no response";
@@ -70,6 +72,7 @@ export async function POST(request) {
     return Response.json({
       title: String(result.title ?? "").slice(0, 80),
       details: String(result.details ?? "").slice(0, 300),
+      category: normalizeCategory(result.category),
     });
   } catch (err) {
     console.log("Could not read AI answer:", err.message);

@@ -3,9 +3,10 @@ import { useState } from "react";
 import FormField from "./FormField";
 import Button from "./Button";
 import shrinkImage from "../lib/shrinkImage";
+import { CATEGORIES, normalizeCategory } from "../lib/categories";
 
 export default function ItemForm({ onSubmit }) {
-  const [form, setForm] = useState({ type: "lost", title: "", place: "", contact: "", details: "" });
+  const [form, setForm] = useState({ type: "lost", category: "other", title: "", place: "", contact: "", details: "" });
   const [image, setImage] = useState("");
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState("");
@@ -47,7 +48,7 @@ export default function ItemForm({ onSubmit }) {
         throw new Error("The AI took too long to answer. Please try again.");
       }
       if (!res.ok) throw new Error(data.error);
-      setForm({ ...form, title: data.title, details: data.details });
+      setForm({ ...form, title: data.title, details: data.details, category: normalizeCategory(data.category) });
     } catch (err) {
       setAiError(err.message || "AI failed. Fill the form yourself.");
     } finally {
@@ -95,11 +96,20 @@ export default function ItemForm({ onSubmit }) {
         <div className="space-y-2">
           <img src={image} alt="Preview" className="max-h-48 rounded" />
           <Button color="gray" onClick={fillWithAI} disabled={aiLoading}>
-            {aiLoading ? "AI is looking..." : "Fill name and details with AI"}
+            {aiLoading ? "AI is looking..." : "Fill name, details and category with AI"}
           </Button>
           {aiError && <p className="text-sm text-red-600">{aiError}</p>}
         </div>
       )}
+
+      <div>
+        <label htmlFor="category" className="font-semibold">Category</label>
+        <select id="category" name="category" value={form.category} onChange={handleChange} className="mt-1 w-full rounded border border-gray-400 p-2">
+          {CATEGORIES.map((c) => (
+            <option key={c.id} value={c.id}>{c.label}</option>
+          ))}
+        </select>
+      </div>
 
       <FormField label="Item name" name="title" value={form.title} onChange={handleChange} error={errors.title} maxLength={80} />
       <FormField label="Place" name="place" value={form.place} onChange={handleChange} error={errors.place} maxLength={80} />

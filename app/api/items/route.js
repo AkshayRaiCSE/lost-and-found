@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { readItems, updateItems } from "../../../lib/store";
+import { normalizeCategory } from "../../../lib/categories";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ export async function POST(request) {
   const item = {
     id: randomUUID(),
     type: body.type === "found" ? "found" : "lost",
+    category: normalizeCategory(body.category),
     title: clean(body.title, 80),
     place: clean(body.place, 80),
     contact: clean(body.contact, 80),

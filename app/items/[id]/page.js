@@ -4,6 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { useItems } from "../../../context/ItemsContext";
 import Button from "../../../components/Button";
+import { categoryLabel } from "../../../lib/categories";
 
 export default function ItemPage() {
   const { id } = useParams();
@@ -44,6 +45,7 @@ export default function ItemPage() {
     <div className="mx-auto max-w-lg rounded bg-white p-4 shadow">
       <img src={item.image} alt={item.title} className="w-full rounded" />
       <h1 className="mt-3 text-2xl font-bold">{item.title}</h1>
+      <p className="text-sm text-gray-600">{categoryLabel(item.category)}</p>
       <p>{item.type === "lost" ? "Lost" : "Found"} at {item.place} on {new Date(item.date).toLocaleDateString()}</p>
       {item.details && <p className="mt-2">{item.details}</p>}
       <p className="mt-2 font-semibold">Contact: {item.contact}</p>
