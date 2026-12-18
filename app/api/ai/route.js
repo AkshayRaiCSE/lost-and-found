@@ -38,6 +38,7 @@ export async function POST(request) {
 
   let res;
   let lastStatus = "no response";
+  let reason = "";
   for (const model of models) {
     try {
       res = await askGemini(model, image, prompt);
@@ -49,12 +50,18 @@ export async function POST(request) {
       continue;
     }
     if (res.ok) break;
-    console.log(`Gemini error (${model}):`, res.status, await res.text());
+    const errText = await res.text();
+    console.log(`Gemini error (${model}):`, res.status, errText);
+    try {
+      reason = JSON.parse(errText).error?.message?.slice(0, 160) || "";
+    } catch {
+      reason = "";
+    }
     if (res.status === 400 || res.status === 403) break; // bad key/request - other models won't help
   }
 
   if (!res?.ok) {
-    return Response.json({ error: `The AI is not responding (${lastStatus}). Please try again.` }, { status: 502 });
+    return Response.json({ error: `The AI is not responding (${lastStatus}). ${reason}`.trim() }, { status: 502 });
   }
 
   try {
